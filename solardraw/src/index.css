@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+/* MapLibre canvas fills its container */
+.maplibregl-map {
+  font-family: inherit;
+}
