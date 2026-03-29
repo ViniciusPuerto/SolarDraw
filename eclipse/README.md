@@ -29,6 +29,7 @@ docker compose up --build
 
 - API: `http://localhost:3000`
 - Health: `GET /up` (HTML), `GET /api/health` (JSON)
+- Solar panel catalog: `GET /api/solar_panels` — JSON `{ "solar_panels": [...] }`. Run `bin/rails db:migrate db:seed` for demo rows (`SolarPanel` model).
 - Google Map Tiles session (Solardraw hybrid basemap): `POST /api/google_tiles/session` — returns a JSON session for 2D satellite tiles when **`GOOGLE_MAPS_API_KEY`** is set. See [`docs/hybrid-tiles.md`](../docs/hybrid-tiles.md).
 
 ## Environment variables
