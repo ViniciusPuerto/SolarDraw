@@ -136,8 +136,10 @@ Google Map Tiles API has **strict policies** ([policies doc](https://developers.
 | `VITE_MAPTILER_ATTRIBUTION` | Yes | Attribution string for MapTiler (e.g. `© MapTiler © OpenStreetMap contributors`). |
 | `VITE_TILE_HANDOFF_ZOOM` | No (default 16) | Zoom level at which Google tiles replace MapTiler. |
 | `VITE_GOOGLE_TILES_SESSION_URL` | Yes (for high zoom) | Backend endpoint returning Google session, e.g. `/api/google_tiles/session`. |
-| `VITE_GOOGLE_TILES_KEY` | Conditional | Public (referrer-restricted) Google API key if not proxying tiles. |
-| `GOOGLE_MAPS_API_KEY` | Backend only | Server-side key for `createSession` calls; **never** expose to client. |
+| `VITE_GOOGLE_TILES_KEY` | Usually yes | **Must match `GOOGLE_MAPS_API_KEY` byte-for-byte.** Embedded in the SPA for `?key=` on tile URLs; restrict via HTTP referrers in GCP. |
+| `GOOGLE_MAPS_API_KEY` | Backend | Same key as `VITE_GOOGLE_TILES_KEY`; used only on the server for `createSession`. |
+
+If tile requests return `API_KEY_INVALID` but `createSession` succeeds, the browser key is wrong: mismatch, truncation, or a different GCP key than the one used to mint the session. Docker Compose can omit `VITE_GOOGLE_TILES_KEY` so the `web` container inherits `GOOGLE_MAPS_API_KEY`.
 
 ---
 
