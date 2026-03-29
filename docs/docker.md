@@ -38,6 +38,8 @@ Compose file: [`docker-compose.yml`](../docker-compose.yml) at the repository ro
 
 4. **Hybrid map (Epic 1b):** put **`GOOGLE_MAPS_API_KEY`** in the same root `.env`. Compose passes it into the **`api`** container (`docker-compose.yml` → `api.environment`). If the key exists only in a file Rails never reads, or only on the host without passing through Compose, you will see `GOOGLE_MAPS_API_KEY is not configured on the server`. After editing `.env`, recreate the API container: `docker compose up -d --build api`.
 
+   For the **`web`** service, **`VITE_GOOGLE_TILES_KEY`** defaults to **`GOOGLE_MAPS_API_KEY`** when unset, so tile `?key=` matches the session minted by Rails. Set `VITE_GOOGLE_TILES_KEY` explicitly only when you intentionally use a different key (advanced). After changing either variable, rebuild the web image: `docker compose --profile web up -d --build web`.
+
 ---
 
 ## Host ports
@@ -90,6 +92,16 @@ cd eclipse && bin/rails db:migrate
 ```
 
 Migrations live in [`eclipse/db/migrate/`](../eclipse/db/migrate/).
+
+### API code changes (routes, controllers, models)
+
+The **`api`** service bind-mounts [`eclipse/`](../eclipse/) into the container (`docker-compose.yml` → `volumes: ./eclipse:/rails`). Edit files on the host and **restart the API process** so Rails reloads:
+
+```bash
+docker compose restart api
+```
+
+If you **removed** the mount or use an image built without the latest `eclipse/`, rebuild: `docker compose up -d --build api`.
 
 ---
 

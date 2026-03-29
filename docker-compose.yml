@@ -28,6 +28,9 @@ services:
     build:
       context: ./eclipse
       dockerfile: Dockerfile.dev
+    # Mount app code so route/controller changes apply without rebuilding the image.
+    volumes:
+      - ./eclipse:/rails
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-solarsys}:${POSTGRES_PASSWORD:-solarsys}@postgres:5432/${POSTGRES_DB:-solarsys_development}
       RAILS_ENV: development
