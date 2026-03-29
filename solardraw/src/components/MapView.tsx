@@ -29,6 +29,9 @@ export function MapView() {
   const hybridSessionReady =
     sessionState.status === 'ready' ? sessionState.session : null
 
+  const hybridServerKeyLen =
+    sessionState.status === 'ready' ? sessionState.serverKeyLen : undefined
+
   const hybridSessionFailed = sessionState.status === 'error'
 
   const footerAttribution = useMemo(() => {
@@ -57,6 +60,33 @@ export function MapView() {
     if (!el) return
 
     const googleKey = import.meta.env.VITE_GOOGLE_TILES_KEY?.trim() ?? ''
+
+    if (
+      import.meta.env.DEV &&
+      hybridConfig &&
+      hybridSessionReady &&
+      googleKey.length > 0 &&
+      googleKey.length < 35
+    ) {
+      console.warn(
+        '[map] VITE_GOOGLE_TILES_KEY looks too short for a Google Maps API key (~39 chars). ' +
+          'Tile requests use this value with the session from Rails; it must match GOOGLE_MAPS_API_KEY exactly or Google returns API_KEY_INVALID.'
+      )
+    }
+
+    if (
+      import.meta.env.DEV &&
+      hybridConfig &&
+      hybridSessionReady &&
+      hybridServerKeyLen != null &&
+      googleKey.length > 0 &&
+      googleKey.length !== hybridServerKeyLen
+    ) {
+      console.error(
+        `[map] VITE_GOOGLE_TILES_KEY length (${googleKey.length}) does not match ` +
+          `server GOOGLE_MAPS_API_KEY length (${hybridServerKeyLen}). They must be the same string or Google returns API_KEY_INVALID on tiles.`
+      )
+    }
 
     let style: maplibregl.StyleSpecification
     let defaultZoom: number
@@ -123,6 +153,7 @@ export function MapView() {
     pendingHybridSession,
     hybridConfig,
     hybridSessionReady,
+    hybridServerKeyLen,
     hybridSessionFailed,
     singleRaster,
   ])

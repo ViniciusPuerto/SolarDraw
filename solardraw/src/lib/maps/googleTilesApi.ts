@@ -10,6 +10,8 @@ export type GoogleTileSessionPayload = {
   tileWidth?: number
   tileHeight?: number
   imageFormat?: string
+  /** Rails development only: length of GOOGLE_MAPS_API_KEY (not the secret). */
+  debug_google_maps_key_len?: number
 }
 
 /**

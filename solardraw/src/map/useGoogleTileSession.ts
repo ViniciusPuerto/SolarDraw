@@ -8,7 +8,12 @@ import {
 export type GoogleTileSessionState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; session: string }
+  | {
+      status: 'ready'
+      session: string
+      /** From Rails `debug_google_maps_key_len` in development only. */
+      serverKeyLen?: number
+    }
   | { status: 'error'; message: string }
 
 /**
@@ -43,7 +48,11 @@ export function useGoogleTileSession(enabled: boolean): {
     void fetchGoogleTileSession(url)
       .then((payload) => {
         if (!cancelled) {
-          setState({ status: 'ready', session: payload.session })
+          setState({
+            status: 'ready',
+            session: payload.session,
+            serverKeyLen: payload.debug_google_maps_key_len,
+          })
         }
       })
       .catch((e) => {
@@ -71,7 +80,11 @@ export function useGoogleTileSession(enabled: boolean): {
     setState({ status: 'loading' })
     try {
       const payload = await fetchGoogleTileSession(url)
-      setState({ status: 'ready', session: payload.session })
+      setState({
+        status: 'ready',
+        session: payload.session,
+        serverKeyLen: payload.debug_google_maps_key_len,
+      })
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Unknown error'
       setState({ status: 'error', message })

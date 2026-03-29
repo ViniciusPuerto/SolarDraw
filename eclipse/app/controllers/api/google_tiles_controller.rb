@@ -12,6 +12,13 @@ module Api
 
     def create_session
       key = ENV.fetch("GOOGLE_MAPS_API_KEY", "").strip
+      dev_key_meta =
+        if Rails.env.development? && key.present?
+          { debug_google_maps_key_len: key.length }
+        else
+          {}
+        end
+
       if key.blank?
         return render json: { error: "GOOGLE_MAPS_API_KEY is not configured on the server" },
                       status: :service_unavailable
@@ -20,7 +27,7 @@ module Api
       cache_key = "google_map_tiles_session/satellite/v1"
       cached = Rails.cache.read(cache_key)
       if cached.is_a?(Hash) && cached["session"].present?
-        return render json: session_response(cached)
+        return render json: session_response(cached).merge(dev_key_meta)
       end
 
       uri = CREATE_SESSION_URI.dup
@@ -66,7 +73,7 @@ module Api
       ttl = session_cache_ttl(body["expiry"])
       Rails.cache.write(cache_key, body, expires_in: ttl)
 
-      render json: session_response(body)
+      render json: session_response(body).merge(dev_key_meta)
     end
 
     private

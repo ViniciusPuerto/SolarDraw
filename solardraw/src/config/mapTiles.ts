@@ -96,8 +96,11 @@ export function getHybridBasemapConfig(): HybridBasemapConfig | null {
     import.meta.env.VITE_TILE_HANDOFF_ZOOM,
     16
   )
-  const lowLayerMaxZoom = handoffZoom - 1
-  if (lowLayerMaxZoom < 0) return null
+  // MapLibre maxzoom is exclusive: layer visible at [minzoom, maxzoom).
+  // Set lowLayerMaxZoom = handoffZoom so low tiles show at zoom < handoffZoom,
+  // and Google tiles start at zoom >= handoffZoom. No gap.
+  const lowLayerMaxZoom = handoffZoom
+  if (handoffZoom < 1) return null
 
   const lowTiles = [
     import.meta.env.VITE_MAPTILER_TILE_TEMPLATE?.trim() ||

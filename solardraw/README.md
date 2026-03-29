@@ -44,7 +44,7 @@ Defined in the root [`.env.example`](../.env.example). Vite exposes only variabl
 | `VITE_MAPTILER_ATTRIBUTION` | Attribution for MapTiler (e.g. `© MapTiler © OpenStreetMap contributors`). |
 | `VITE_TILE_HANDOFF_ZOOM` | Zoom level where Google tiles replace MapTiler (default **16**). |
 | `VITE_GOOGLE_TILES_SESSION_URL` | Backend endpoint returning Google session token (e.g. `/api/google_tiles/session`). |
-| `VITE_GOOGLE_TILES_KEY` | Referrer-restricted Google API key for tile URLs (omit if proxying tiles through Rails). |
+| `VITE_GOOGLE_TILES_KEY` | Same string as `GOOGLE_MAPS_API_KEY` for hybrid tiles; restrict in GCP with HTTP referrers. In Docker Compose, omit to inherit `GOOGLE_MAPS_API_KEY`. |
 
 ## Epic 1 — Map selection and navigation
 

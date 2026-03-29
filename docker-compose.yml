@@ -63,7 +63,8 @@ services:
       VITE_MAPTILER_ATTRIBUTION: ${VITE_MAPTILER_ATTRIBUTION:-}
       VITE_TILE_HANDOFF_ZOOM: ${VITE_TILE_HANDOFF_ZOOM:-}
       VITE_GOOGLE_TILES_SESSION_URL: ${VITE_GOOGLE_TILES_SESSION_URL:-}
-      VITE_GOOGLE_TILES_KEY: ${VITE_GOOGLE_TILES_KEY:-}
+      # Tile requests must use the same API key as createSession (GOOGLE_MAPS_API_KEY). If unset, reuse server key.
+      VITE_GOOGLE_TILES_KEY: ${VITE_GOOGLE_TILES_KEY:-${GOOGLE_MAPS_API_KEY:-}}
     ports:
       - "${WEB_PORT:-5173}:5173"
     depends_on:
