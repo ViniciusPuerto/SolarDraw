@@ -7,6 +7,7 @@ Rails.application.routes.draw do
 
   namespace :api do
     get "health", to: "health#show"
+    post "google_tiles/session", to: "google_tiles#create_session"
   end
 
   # Defines the root path route ("/")
