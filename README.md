@@ -1,126 +1,49 @@
-# Solar Panel Placement MVP - Technical Tasks
+# Solarsys
 
-Solarsys is a system where the user can select using a map some places in the world, build poligons and based on that positionate solar panels, searched on web so we use real solar panels data, on it and estimate the costs, solar eficience and etc
+Map-based **solar panel layout** prototype: draw site polygons on a satellite map, browse a **panel catalog** from the Rails API, and place panels with **collision** and **inside-polygon** checks. Built for learning and iteration toward cost and production estimates.
 
-## Tech stack
+## Repository layout
 
-This project is built using react, rails, postgres and docker for now
+| Path | Role |
+|------|------|
+| [`eclipse/`](eclipse/) | Ruby on Rails 8 **API** (PostgreSQL, CORS, catalog, optional Google Map Tiles session) |
+| [`solardraw/`](solardraw/) | **React** SPA (Vite, MapLibre, drag-and-drop placement) |
+| [`docs/`](docs/) | Architecture, Docker, hybrid tiles, user stories — start with [docs/README.md](docs/README.md) |
+| [`docker-compose.yml`](docker-compose.yml) | Postgres + API (+ optional `web` profile for the Vite app) |
 
-## 1. Map Selection and Navigation
+## Quick start (Docker)
 
-### Frontend
-- Integrate a satellite map component (e.g., Mapbox GL, Google Maps React).
-- Implement zoom and pan controls on the map.
-- Load satellite imagery as the base layer.
-- Display user's current location or allow manual search.
+1. Clone the repo.
+2. Copy environment template: `cp .env.example .env`
+3. Add `RAILS_MASTER_KEY` to `.env` (value from your local `eclipse/config/master.key` — that file is **never** committed). See [docs/docker.md](docs/docker.md).
+4. Start API and database: `docker compose up -d postgres api`
+5. Prepare DB (first time): `docker compose exec api bin/rails db:prepare`
+6. Optional — run the SPA in Docker: `docker compose --profile web up -d --build web`  
+   Or run Vite on the host: `cd solardraw && npm install && npm run dev`
 
-### Backend
-- No backend needed for this feature initially (map tiles served by third-party).
+Default URLs: API `http://localhost:3000`, Vite `http://localhost:5173` (see `.env.example` for ports).
 
----
+## Configuration and secrets
 
-## 2. Area Selection
+- **All secrets stay local:** use root `.env` (gitignored) and Rails `master.key` (gitignored). Template: [`.env.example`](.env.example).
+- **Google hybrid tiles** (optional): set `GOOGLE_MAPS_API_KEY` and read [docs/hybrid-tiles.md](docs/hybrid-tiles.md) for restrictions and flow.
+- **Do not** commit API keys, production passwords, or credential key files.
 
-### Frontend
-- Implement polygon drawing tool on the map.
-- Allow users to draw, resize, and move the polygon.
-- Visual feedback for the selected area (highlighted overlay).
-- Store the coordinates of the polygon in React state.
+## API sketch
 
-### Backend
-- No backend needed for this feature initially.
+- `GET /api/solar_panels` — panel catalog  
+- `POST /api/google_tiles/session` — Google Map Tiles session (when `GOOGLE_MAPS_API_KEY` is set)
 
----
+Details: [eclipse/README.md](eclipse/README.md).
 
-## 3. Solar Panel Catalog
+## Contributing
 
-### Frontend
-- Create a side menu component to display solar panel models.
-- Fetch solar panel data from backend API.
-- Display panel name, dimensions, price, and power output.
-- Implement loading and error states for data fetching.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Backend
-- Design and implement an API endpoint to return solar panel catalog data.
-- Store solar panel data (name, dimensions, price, power output) in a database or static JSON for MVP.
-- Implement a simple search/filter API if needed.
+## Security
 
----
+See [SECURITY.md](SECURITY.md).
 
-## 4. Panel Placement and Arrangement
+## License
 
-### Frontend
-- Enable drag-and-drop of solar panels from side menu onto the map.
-- Allow positioning and rotation of panels within the selected polygon.
-- Implement collision detection to prevent overlapping panels.
-- Prevent panels from being placed outside the selected area.
-- Store panel placement data (position, rotation, type) in React state.
-
-### Backend
-- No backend needed initially; all placement handled client-side.
-
----
-
-## 5. Cost and Estimation
-
-### Frontend
-- Calculate total cost and power output based on placed panels.
-- Display real-time updates of cost and power as panels are added/removed/moved.
-- Show summary in a dedicated UI section.
-
-### Backend
-- Implement an API endpoint to calculate cost and power output given a list of placed panels (optional for MVP; can be done client-side initially).
-- If calculations are done server-side, define input/output schema.
-
----
-
-## 6. Data Integration
-
-### Backend
-- Implement a backend service or script to periodically fetch and update solar panel data from internet sources.
-- Normalize and store updated panel data in the database.
-- Provide API endpoint to serve updated data to frontend.
-
-### Frontend
-- Implement data refresh logic to update catalog when backend data changes (optional for MVP).
-
----
-
-## 7. User Interface
-
-### Frontend
-- Design and implement a clean layout with map, side menu, and summary panel.
-- Responsive design for different screen sizes.
-- Implement user-friendly controls and tooltips.
-- Handle error states and loading indicators gracefully.
-
-### Backend
-- No backend needed for UI.
-
----
-
-# Summary of Backend API Endpoints for MVP
-
-- `GET /api/solar-panels`  
-  Returns list of solar panel models with dimensions, price, and power output.
-
-- `POST /api/estimate` (optional)  
-  Accepts list of placed panels with positions and types, returns total cost and power output.
-
----
-
-# Suggested Tech Stack
-
-- Frontend: React.js, Mapbox GL or Google Maps React, React DnD (drag and drop), CSS-in-JS or Tailwind CSS
-- Backend: Ruby on Rails API, PostgreSQL or simple JSON storage for solar panel data
-- Data fetching: Scheduled jobs or manual update scripts for solar panel market data
-
----
-
-# Next Steps
-
-- Set up React project with map integration and polygon drawing.
-- Build backend API for solar panel catalog.
-- Implement side menu and panel drag-and-drop.
-- Add cost and power estimation logic.
-- Polish UI and UX.
+[MIT](LICENSE)
