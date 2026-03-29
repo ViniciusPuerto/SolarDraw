@@ -36,6 +36,8 @@ Compose file: [`docker-compose.yml`](../docker-compose.yml) at the repository ro
 
 3. Edit `.env` for optional keys (`VITE_SATELLITE_TILE_TEMPLATE`, `VITE_GEOCODING_API_KEY`, etc.).
 
+4. **Hybrid map (Epic 1b):** put **`GOOGLE_MAPS_API_KEY`** in the same root `.env`. Compose passes it into the **`api`** container (`docker-compose.yml` → `api.environment`). If the key exists only in a file Rails never reads, or only on the host without passing through Compose, you will see `GOOGLE_MAPS_API_KEY is not configured on the server`. After editing `.env`, recreate the API container: `docker compose up -d --build api`.
+
 ---
 
 ## Host ports

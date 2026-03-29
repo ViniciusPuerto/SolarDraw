@@ -31,11 +31,46 @@ Defined in the root [`.env.example`](../.env.example). Vite exposes only variabl
 | `VITE_API_BASE_URL` | Rails API base URL as seen by the **browser**. |
 | `VITE_SATELLITE_TILE_TEMPLATE` | Optional `{z}/{x}/{y}` raster URL for **satellite** (documented default provider: [MapTiler](https://www.maptiler.com/) — see [terms](https://www.maptiler.com/terms/) / [copyright](https://www.maptiler.com/copyright/)). If unset, the map uses **OpenStreetMap** raster (respect [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/) for non-trivial traffic). |
 | `VITE_MAP_ATTRIBUTION` | **Required** (with real, provider-approved text) whenever `VITE_SATELLITE_TILE_TEMPLATE` is set. If missing, dev shows a `console.warn` and a placeholder string. Keep this **in sync** with the raster source attribution in [`mapTiles.ts`](src/config/mapTiles.ts) / MapLibre (same value drives the source, `AttributionControl`, and the visible footer under the map). |
-| `VITE_GEOCODING_API_KEY` | Optional; prefer server-side geocoding in production. |
+| `VITE_GEOCODING_API_KEY` | Optional; reserved for MapTiler Geocoding or similar if added later. |
+| `VITE_GEOCODING_USER_AGENT` | Optional; used only when `searchPlace` runs outside the browser (SSR/proxy). Browsers cannot set `User-Agent` on `fetch`; use a **Rails proxy** or self-hosted Nominatim in production and send a valid identifying string per [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/). |
+| `VITE_RASTER_TILE_SIZE` | `256` or `512` — must match your XYZ tile dimensions. MapLibre **blurs** rasters if this disagrees with the real tile size (see [raster source `tileSize`](https://maplibre.org/maplibre-style-spec/sources/#raster)). |
+| `VITE_MAP_INITIAL_ZOOM` | Optional initial zoom; defaults **11** (OSM) / **12** (satellite). Low zoom levels look "low resolution" because each tile covers a huge area. |
+
+### Hybrid tiles (Epic 1b) — additional variables
+
+| Variable | Purpose |
+|----------|---------|
+| `VITE_MAPTILER_TILE_TEMPLATE` | MapTiler XYZ URL for **low-zoom context** in hybrid mode (see [hybrid-tiles.md](../docs/hybrid-tiles.md)). |
+| `VITE_MAPTILER_ATTRIBUTION` | Attribution for MapTiler (e.g. `© MapTiler © OpenStreetMap contributors`). |
+| `VITE_TILE_HANDOFF_ZOOM` | Zoom level where Google tiles replace MapTiler (default **16**). |
+| `VITE_GOOGLE_TILES_SESSION_URL` | Backend endpoint returning Google session token (e.g. `/api/google-tiles/session`). |
+| `VITE_GOOGLE_TILES_KEY` | Referrer-restricted Google API key for tile URLs (omit if proxying tiles through Rails). |
+
+## Epic 1 — Map selection and navigation
+
+- **Map instance for controls:** [`MapInstanceProvider`](src/map/MapInstanceProvider.tsx) + [`useMapInstance`](src/map/useMapInstance.ts) expose the live MapLibre `Map` to overlay UI (geolocation, search).
+- **Geolocation:** [`MapGeolocateButton`](src/components/MapGeolocateButton.tsx) uses `navigator.geolocation.getCurrentPosition` and `map.flyTo`; unsupported browser, permission denied, timeout, and position unavailable show Tailwind-styled messages (`aria-live`).
+- **Place search (Nominatim):** [`MapSearchBar`](src/components/MapSearchBar.tsx) + [`searchPlace`](src/lib/geocoding/nominatim.ts) call `https://nominatim.openstreetmap.org/search` (limit 1). Results with `boundingbox` use `fitBounds`; otherwise `flyTo` the point. Requests are throttled (~1.1s) to stay near the public **~1 request/second** guidance; heavy or production traffic should use **self-hosted Nominatim** or a **server-side proxy** (with caching and a proper `User-Agent`), not the public endpoint.
+- **Layout:** Search and "My location" sit in an absolute stack over the map (`pointer-events` split so the canvas still pans/zooms). [`MapView`](src/components/MapView.tsx) uses `ResizeObserver` and a `window` `resize` listener so `map.resize()` runs when the layout changes. **NavigationControl** (zoom ±) is top-right; light styling is in [`src/index.css`](src/index.css).
+
+## Epic 1b — Hybrid tiles (MapTiler + Google)
+
+**Status:** Implemented when hybrid env vars are set (see below). Without them, the map uses the single-source path from Phase 0.4 (`VITE_SATELLITE_TILE_TEMPLATE` or OSM).
+
+MapTiler / OSM satellite is insufficient for roof-level polygon drawing. **Epic 1b** adds a **hybrid tile strategy**:
+
+- **Low zoom (0 – handoff):** MapTiler satellite for global context (cost-effective).
+- **High zoom (handoff – 22):** Google Map Tiles API for sharp roof/field imagery.
+
+See [**hybrid-tiles.md**](../docs/hybrid-tiles.md) for:
+- Architecture diagram and component responsibilities.
+- Google session token management (backend endpoint).
+- Policy compliance checklist (caching, attribution, key restrictions).
+- Cost model and handoff zoom tuning.
 
 ## Map tiles and attribution (Phase 0.4)
 
-- **Satellite path:** set `VITE_SATELLITE_TILE_TEMPLATE` to your XYZ URL (e.g. MapTiler Satellite) **and** `VITE_MAP_ATTRIBUTION` to the attribution string your provider requires. MapTiler’s [copyright page](https://www.maptiler.com/copyright/) describes required credits (often including **© MapTiler** and **© OpenStreetMap contributors**, with links on public sites).
+- **Satellite path:** set `VITE_SATELLITE_TILE_TEMPLATE` to your XYZ URL (e.g. MapTiler Satellite) **and** `VITE_MAP_ATTRIBUTION` to the attribution string your provider requires. MapTiler's [copyright page](https://www.maptiler.com/copyright/) describes required credits (often including **© MapTiler** and **© OpenStreetMap contributors**, with links on public sites).
 - **Dev fallback:** no satellite template → OSM raster + `© OpenStreetMap contributors` (see `getRasterMapConfig()`).
 - **UI:** MapLibre `AttributionControl` plus a **visible text line** under the map (`role="contentinfo"`) so attribution stays readable when the compact control collapses.
 
@@ -45,6 +80,7 @@ If you serve the app with a strict **CSP** (e.g. production `meta` header or rev
 
 - **`worker-src`** — often `blob:` (workers created from blob URLs).
 - **`img-src`** — tile hosts you use; **`data:`** if any data-URL images appear in styles.
+- **Hybrid Google tiles:** allow **`https://tile.googleapis.com`** in **`img-src`** (and **`connect-src`** if your setup treats tile fetches as connections).
 
 Adjust directives for your tile provider and hosting setup; there is no CSP enforced in Vite dev by default.
 
