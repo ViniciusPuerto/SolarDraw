@@ -10,7 +10,7 @@ SPA for map-based solar layout. Lives beside the Rails API in **`eclipse/`**; ru
 | **Tailwind CSS v4** | `@tailwindcss/vite` plugin in [`vite.config.ts`](vite.config.ts); styles via [`src/index.css`](src/index.css) (`@import "tailwindcss"`). |
 | **MapLibre GL JS** | Map in [`src/components/MapView.tsx`](src/components/MapView.tsx); raster config in [`src/config/mapTiles.ts`](src/config/mapTiles.ts); stylesheet imported in [`src/main.tsx`](src/main.tsx). |
 | **Three.js** | Declared for Epic 8 (MapLibre custom layer); revision surfaced from [`src/lib/bundle-check.ts`](src/lib/bundle-check.ts). |
-| **React DnD** | [`HTML5Backend`](https://react-dnd.github.io/react-dnd/docs/backends/html5) on desktop; [`TouchBackend`](https://react-dnd.github.io/react-dnd/docs/backends/touch) with `enableMouseEvents` on touch devices — [`src/providers/AppDndProvider.tsx`](src/providers/AppDndProvider.tsx). |
+| **React DnD** | [`HTML5Backend`](https://react-dnd.github.io/react-dnd/docs/backends/html5) on desktop; [`TouchBackend`](https://react-dnd.github.io/react-dnd/docs/backends/touch) with `enableMouseEvents` on touch devices — [`src/providers/AppDndProvider.tsx`](src/providers/AppDndProvider.tsx). Catalog cards → map drop in [`MapDropZone.tsx`](src/components/MapDropZone.tsx). |
 | **@turf/turf** | Geometry helpers, e.g. [`src/lib/geo.ts`](src/lib/geo.ts) (`isLngLatInsidePolygon`). |
 
 ## Scripts
@@ -83,6 +83,28 @@ If you serve the app with a strict **CSP** (e.g. production `meta` header or rev
 - **Hybrid Google tiles:** allow **`https://tile.googleapis.com`** in **`img-src`** (and **`connect-src`** if your setup treats tile fetches as connections).
 
 Adjust directives for your tile provider and hosting setup; there is no CSP enforced in Vite dev by default.
+
+## Epic 3 — Solar panel catalog (API + sidebar)
+
+- **Backend:** `GET /api/solar_panels` returns `{ "solar_panels": [ { id, name, manufacturer, sku, width_mm, height_mm, power_watts, price_cents, efficiency_percent } ] }`. Seed data lives in `eclipse/db/seeds.rb` (run `bin/rails db:seed`).
+- **Client:** [`fetchSolarPanels`](src/lib/api/solarPanels.ts) + types in [`src/types/solarPanel.ts`](src/types/solarPanel.ts). [`App.tsx`](src/App.tsx) loads the catalog when `VITE_API_BASE_URL` is set; shows loading, error + retry, and empty states.
+- **UI:** [`CatalogPanelList`](src/components/CatalogPanelList.tsx) — scrollable cards with drag handles (React DnD).
+
+## Epic 4 — Panel placement
+
+- **Workspace state:** [`WorkspaceProvider`](src/workspace/WorkspaceProvider.tsx) holds site polygons ([`usePolygonState`](src/hooks/usePolygonState.ts)), panel placements ([`usePlacementState`](src/hooks/usePlacementState.ts)), and the MapLibre `map` ref so [`MapDropZone`](src/components/MapDropZone.tsx) can `unproject` drop coordinates.
+- **Flow:** Drag a catalog card onto the map ring → drop position becomes the panel center (`map.unproject`). Footprint is a rectangle from `width_mm` / `height_mm` (as meters) and `rotationDeg`, built in [`panelFootprint.ts`](src/lib/geo/panelFootprint.ts) using approximate degree offsets at latitude (~1–2% error at mid-latitudes for MVP).
+- **Rules:** [`placementValidation.ts`](src/lib/geo/placementValidation.ts) — `turf.booleanWithin` so the footprint lies **entirely inside at least one** site polygon; `turf.booleanOverlap` rejects collisions with other placements (touching edges may count as overlap).
+- **Layers:** [`placementLayers.ts`](src/lib/maps/placementLayers.ts) — GeoJSON source `placed-panels` (fill + line) between site polygons and MapLibre Draw. Click empty map to deselect; click/drag a panel to move (revalidated on mouseup). Invalid move/rotate shows a violet alert (same pattern as polygon errors).
+- **Controls:** [`PlacementToolbar`](src/components/PlacementToolbar.tsx) — rotation slider (0–359°) and remove when a placement is selected. **Session-only:** refresh clears placements.
+- **Map instance:** [`MapInstanceProvider`](src/map/MapInstanceProvider.tsx) wraps [`MapDropZone`](src/components/MapDropZone.tsx) in `App.tsx` so search/geolocation and drops share `useMapInstance()`.
+
+### Manual QA (Epic 4)
+
+1. `bin/rails db:migrate db:seed` and set `VITE_API_BASE_URL` (CORS must allow the SPA origin).
+2. Draw a site polygon, drag a panel inside it → footprint appears.
+3. Drop outside / overlapping another panel → message, no duplicate invalid state.
+4. Rotate and drag-move inside rules → updates; force invalid rotate → message, state unchanged.
 
 ## Docker
 

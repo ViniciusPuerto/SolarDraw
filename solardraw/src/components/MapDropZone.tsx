@@ -1,19 +1,39 @@
 import type { LegacyRef, ReactNode } from 'react'
+import { useContext } from 'react'
 import { useDrop } from 'react-dnd'
-import { ITEM_TYPE } from './CatalogDragItem'
+import { MapInstanceContext } from '../map/mapInstanceContext'
+import { useWorkspace } from '../workspace/workspaceContext'
+import { CATALOG_ITEM_TYPE, type CatalogDragPayload } from './catalogDnD'
 
 export function MapDropZone({ children }: { children: ReactNode }) {
+  const map = useContext(MapInstanceContext)
+  const { tryAddPlacement, clearPlacementError } = useWorkspace()
+
   const [{ isOver }, dropRef] = useDrop(
     () => ({
-      accept: ITEM_TYPE,
-      drop: () => {
-        /* Epic 4: map coordinates from screen position */
+      accept: CATALOG_ITEM_TYPE,
+      drop: (item: CatalogDragPayload, monitor) => {
+        if (!map) return
+        clearPlacementError()
+        const offset = monitor.getClientOffset()
+        if (!offset) return
+        const rect = map.getContainer().getBoundingClientRect()
+        const x = offset.x - rect.left
+        const y = offset.y - rect.top
+        const ll = map.unproject([x, y])
+        tryAddPlacement({
+          solarPanelId: item.solarPanelId,
+          lng: ll.lng,
+          lat: ll.lat,
+          widthMm: item.widthMm,
+          heightMm: item.heightMm,
+        })
       },
       collect: (monitor) => ({
         isOver: monitor.isOver(),
       }),
     }),
-    []
+    [map, tryAddPlacement, clearPlacementError]
   )
 
   return (
