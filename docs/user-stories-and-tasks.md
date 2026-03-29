@@ -76,23 +76,73 @@ One reproducible way to run **Postgres**, **Rails API**, and **React** (local or
 
 ### Frontend tasks
 
-1. **Map container** — Full-bleed (or main column) `div` with stable `ref`; initialize **MapLibre** `Map` with style JSON or programmatic style: `raster` source (satellite template from env), default center/zoom.
-2. **Navigation** — Enable scroll zoom, drag pan; optional **NavigationControl** (zoom buttons) styled or positioned via Tailwind wrapper.
-3. **Geolocation** — Button “My location”: `navigator.geolocation` → `flyTo` / `easeTo` user coords; handle **permission denied**, **timeout**, and **unsupported** with user-visible messages (Tailwind).
-4. **Search (place name)** — MVP options: (a) simple text field + **geocoding HTTP API** (Nominatim / MapTiler Geocoding / other) with ToS respected, or (b) defer search and document as Phase 1b. On success, fly to bbox or center.
-5. **Resize** — Call `map.resize()` on window/layout resize if the map container size changes (e.g. sidebar toggle).
+1. **Map container** — **done** — [`MapView.tsx`](../solardraw/src/components/MapView.tsx): stable container `ref`, env-driven raster via [`mapTiles.ts`](../solardraw/src/config/mapTiles.ts), default center/zoom; map instance exposed via [`MapInstanceProvider`](../solardraw/src/map/MapInstanceProvider.tsx).
+2. **Navigation** — **done** — Scroll zoom + drag pan (MapLibre defaults); **NavigationControl** top-right; chrome styling in [`index.css`](../solardraw/src/index.css).
+3. **Geolocation** — **done** — [`MapGeolocateButton.tsx`](../solardraw/src/components/MapGeolocateButton.tsx): `flyTo` on success; Tailwind + `aria-live` errors for unsupported / denied / timeout / unavailable.
+4. **Search (place name)** — **done** — [`MapSearchBar.tsx`](../solardraw/src/components/MapSearchBar.tsx) + Nominatim [`nominatim.ts`](../solardraw/src/lib/geocoding/nominatim.ts): `fitBounds` or `flyTo`; loading / empty / error UI; throttled requests (~1 rps).
+5. **Resize** — **done** — `ResizeObserver` + `window` `resize` → `map.resize()` in `MapView`.
 
 ### Backend tasks
 
-- None required for tiles (third-party). If geocoding is **not** proxied through Rails, document rate limits and keys in frontend only; optional **Rails proxy endpoint** later to hide keys and cache.
+- None required for tiles (third-party). Geocoding is client → public Nominatim for MVP; **rate limits / User-Agent** documented in [`solardraw/README.md`](../solardraw/README.md#epic-1--map-selection-and-navigation); optional **Rails proxy** recommended for production.
 
 ### Definition of done — Epic 1
 
-- [ ] Satellite basemap loads with **correct attribution** visible.
-- [ ] User can **pan** and **zoom** smoothly on desktop.
-- [ ] “My location” either centers the map or shows a clear **error** state.
-- [ ] If search is in scope: user can enter a query and map **flies** to result; empty/error states handled.
-- [ ] No console errors on normal navigation; map survives React strict-mode double mount (cleanup `map.remove()` in effect teardown).
+- [x] Satellite basemap loads with **correct attribution** visible.
+- [x] User can **pan** and **zoom** smoothly on desktop.
+- [x] “My location” either centers the map or shows a clear **error** state.
+- [x] If search is in scope: user can enter a query and map **flies** to result; empty/error states handled.
+- [x] No console errors on normal navigation; map survives React strict-mode double mount (cleanup `map.remove()` in effect teardown).
+
+---
+
+## Epic 1b — Hybrid tile strategy (MapTiler + Google Map Tiles API)
+
+**User story:** As a user, I want **high-resolution satellite imagery** when I zoom in to draw polygons and place panels, so I can accurately trace roof edges and field boundaries.
+
+*Architecture: see [hybrid-tiles.md](./hybrid-tiles.md) for full design, policy compliance, and cost model.*
+
+### Frontend tasks
+
+1. **Dual raster sources** — **done** — [`mapTiles.ts`](../solardraw/src/config/mapTiles.ts) `buildHybridRasterStyleSpec()`: MapTiler (or `VITE_SATELLITE_TILE_TEMPLATE`) below handoff; Google 2D at/above `VITE_TILE_HANDOFF_ZOOM` (default **16**).
+
+2. **Google session hook** — **done** — [`useGoogleTileSession.ts`](../solardraw/src/map/useGoogleTileSession.ts): `POST` to session URL; `refresh()` for retry. (Auto-refresh before expiry: future improvement.)
+
+3. **Dynamic tile URL** — **done** — [`googleTilesApi.ts`](../solardraw/src/lib/maps/googleTilesApi.ts): `transformRequest` injects session + `VITE_GOOGLE_TILES_KEY`.
+
+4. **Attribution** — **done (footer + sources)** — Hybrid: combined footer **· Imagery © Google** when session ready; MapTiler-only if session fails. Per-source attribution in style for MapLibre control.
+
+5. **Crossfade (optional)** — **partial** — Loading overlay during session fetch only; no raster crossfade.
+
+6. **Environment config** — **done** — [`vite-env.d.ts`](../solardraw/src/vite-env.d.ts), [`.env.example`](../.env.example), [`mapTiles.ts`](../solardraw/src/config/mapTiles.ts).
+
+### Backend tasks
+
+1. **Session endpoint** — **done** — [`google_tiles_controller.rb`](../eclipse/app/controllers/api/google_tiles_controller.rb): `POST /api/google_tiles/session`; `Rails.cache`; returns Google fields `session`, `expiry`, `tileWidth`, `tileHeight`, `imageFormat`.
+
+2. **Key restriction** — **document** — Operators restrict keys in Google Cloud (see [hybrid-tiles.md](./hybrid-tiles.md)).
+
+3. **Rate limiting (optional)** — Not implemented.
+
+### Infrastructure / policy tasks
+
+1. **API key setup** — Create or configure Google Cloud project with **Map Tiles API** enabled; generate restricted key.
+2. **Budget alerts** — Set up Google Cloud billing alerts for Map Tiles usage.
+3. **Policy audit** — Before production, verify:
+   - [ ] No tile prefetch or offline storage.
+   - [ ] Attribution visible when Google tiles shown.
+   - [ ] Key restricted by referrer and API.
+   - [ ] Privacy policy updated if needed.
+
+### Definition of done — Epic 1b
+
+- [x] At zoom < `HANDOFF_ZOOM`, **MapTiler** (or configured low-zoom) tiles load; MapLibre source attribution for the low layer is set (verify with real keys).
+- [x] At zoom ≥ `HANDOFF_ZOOM`, **Google** 2D satellite tiles load when session + `VITE_GOOGLE_TILES_KEY` are valid (verify with real keys); source attribution **Imagery © Google**.
+- [x] **Session** is created server-side (`GOOGLE_MAPS_API_KEY`); browser uses **referrer-restricted** `VITE_GOOGLE_TILES_KEY` on tile URLs (or switch to full tile proxy later).
+- [x] **Handoff zoom** is configurable via `VITE_TILE_HANDOFF_ZOOM`.
+- [ ] **No console errors** on zoom transitions — verify manually with production-like env.
+- [ ] **Policy compliance** checklist in [hybrid-tiles.md](./hybrid-tiles.md) — operators sign off before production.
+- [ ] **Cost monitoring** — Google Cloud budget alert (operator task).
 
 ---
 
@@ -270,11 +320,13 @@ One reproducible way to run **Postgres**, **Rails API**, and **React** (local or
 ## Suggested implementation order
 
 1. Phase 0  
-2. Epic 1 → Epic 2 → Epic 3  
+2. Epic 1 → **Epic 1b** → Epic 2 → Epic 3  
 3. Epic 4 + Epic 5 (can overlap after Epic 3)  
 4. Epic 7 (iterate alongside 4–5)  
 5. Epic 6 when catalog realism matters  
-6. Epic 8 when MVP 2D flows are stable  
+6. Epic 8 when MVP 2D flows are stable
+
+**Note:** Epic 1b (hybrid tiles) is **required before Epic 2** — polygon drawing needs high-resolution imagery to trace roof edges accurately.  
 
 ---
 
@@ -282,7 +334,7 @@ One reproducible way to run **Postgres**, **Rails API**, and **React** (local or
 
 | README section | Epics in this doc |
 |----------------|-------------------|
-| 1. Map selection | Epic 1 |
+| 1. Map selection | Epic 1, **Epic 1b** |
 | 2. Area selection | Epic 2 |
 | 3. Solar panel catalog | Epic 3 |
 | 4. Panel placement | Epic 4 |
@@ -302,3 +354,6 @@ One reproducible way to run **Postgres**, **Rails API**, and **React** (local or
 | 2026-03-28 | Phase 0.2: `/api/health`, API healthcheck, migrations docs, CORS prod fail-closed, [eclipse/README.md](../eclipse/README.md) |
 | 2026-03-28 | Phase 0.3: Solardraw — Tailwind v4, MapLibre, Three, React DnD + touch backend, Turf, [solardraw/README.md](../solardraw/README.md) |
 | 2026-03-28 | Phase 0.4: `VITE_MAP_ATTRIBUTION`, [`mapTiles.ts`](../solardraw/src/config/mapTiles.ts), MapTiler docs + OSM fallback, footer attribution |
+| 2026-03-29 | Epic 1 completed: MapInstanceContext, geolocation, Nominatim search, resize handling, NavigationControl |
+| 2026-03-29 | **Epic 1b added:** Hybrid tile strategy (MapTiler + Google Map Tiles API) — architecture in [hybrid-tiles.md](./hybrid-tiles.md); MapTiler alone insufficient for roof-level polygon drawing |
+| 2026-03-29 | **Epic 1b implemented:** `POST /api/google_tiles/session`, `mapTiles` hybrid style, `useGoogleTileSession`, `MapView` loading/error fallback |
