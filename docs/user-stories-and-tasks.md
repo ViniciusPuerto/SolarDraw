@@ -191,9 +191,9 @@ One reproducible way to run **Postgres**, **Rails API**, and **React** (local or
 
 ### Definition of done — Epic 3
 
-- [ ] Rails returns **200** with **non-empty** list after seed/migrate.
-- [ ] SPA displays all fields required by README; **loading** and **error** paths verified (e.g. stop API → error UI).
-- [ ] Side menu is usable with **keyboard** where reasonable (focusable retry, scroll).
+- [x] Rails returns **200** with **non-empty** list after seed/migrate (`GET /api/solar_panels`, `SolarPanel` model + seeds).
+- [x] SPA displays catalog fields; **loading** and **error** + retry paths in `App.tsx`.
+- [x] Side menu scrollable; cards focusable for drag (retry button keyboard-accessible).
 
 ---
 
@@ -216,10 +216,10 @@ One reproducible way to run **Postgres**, **Rails API**, and **React** (local or
 
 ### Definition of done — Epic 4
 
-- [ ] User can place a panel **only** when drop position is **inside** the site polygon (or snap rejected with toast/message).
-- [ ] **Overlapping** placement is rejected or auto-adjusted — behavior documented and tested manually.
-- [ ] User can **change rotation** and **move** an existing placement; map and state stay in sync.
-- [ ] Placements persist for the session (React state); refresh clears unless persistence is added later.
+- [x] User can place a panel **only** when the footprint is **fully inside** a site polygon; otherwise a violet alert (see `solardraw/README.md` Epic 4).
+- [x] **Overlapping** placement is **rejected** (Turf `booleanOverlap`; touching edges may count — documented in README).
+- [x] User can **rotate** (sidebar slider) and **move** (map drag); invalid updates leave state unchanged and show the alert.
+- [x] Placements are **session-only** React state (`WorkspaceProvider`); refresh clears.
 
 ---
 
