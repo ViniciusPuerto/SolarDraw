@@ -43,7 +43,7 @@ Defined in the root [`.env.example`](../.env.example). Vite exposes only variabl
 | `VITE_MAPTILER_TILE_TEMPLATE` | MapTiler XYZ URL for **low-zoom context** in hybrid mode (see [hybrid-tiles.md](../docs/hybrid-tiles.md)). |
 | `VITE_MAPTILER_ATTRIBUTION` | Attribution for MapTiler (e.g. `© MapTiler © OpenStreetMap contributors`). |
 | `VITE_TILE_HANDOFF_ZOOM` | Zoom level where Google tiles replace MapTiler (default **16**). |
-| `VITE_GOOGLE_TILES_SESSION_URL` | Backend endpoint returning Google session token (e.g. `/api/google-tiles/session`). |
+| `VITE_GOOGLE_TILES_SESSION_URL` | Backend endpoint returning Google session token (e.g. `/api/google_tiles/session`). |
 | `VITE_GOOGLE_TILES_KEY` | Referrer-restricted Google API key for tile URLs (omit if proxying tiles through Rails). |
 
 ## Epic 1 — Map selection and navigation

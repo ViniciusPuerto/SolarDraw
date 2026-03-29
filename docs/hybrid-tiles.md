@@ -28,7 +28,7 @@ This document describes the **hybrid basemap** architecture for Solardraw: **Map
 └──────────────┼────────────────────────────┼─────────────────────┘
                │                            │
        MapTiler CDN                Rails API (or serverless)
-       (direct XYZ)                   POST /api/google-tiles/session
+       (direct XYZ)                   POST /api/google_tiles/session
                                       → returns { session, expiry }
 ```
 
@@ -38,7 +38,7 @@ This document describes the **hybrid basemap** architecture for Solardraw: **Map
 |-----------|----------------|
 | **MapTiler raster source** | Global context tiles (zoom 0 – `HANDOFF_ZOOM - 1`). Direct XYZ; no session. |
 | **Google raster source** | High-res tiles (zoom `HANDOFF_ZOOM` – 22). Requires **session token** and **API key**. |
-| **Rails session endpoint** | `POST /api/google-tiles/session` — calls Google `createSession`, caches/returns token (valid ~2 weeks). Keeps API key server-side. |
+| **Rails session endpoint** | `POST /api/google_tiles/session` — calls Google `createSession`, caches/returns token (valid ~2 weeks). Keeps API key server-side. |
 | **MapLibre layer config** | Two `raster` layers with `minzoom` / `maxzoom` so only one is visible at a time; smooth crossfade optional. |
 
 ---
@@ -82,7 +82,7 @@ https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=SESSION&key=API_KEY
 
 **Do not expose your Google API key in client-side code.** Instead:
 
-1. **Rails endpoint** `POST /api/google-tiles/session`:
+1. **Rails endpoint** `POST /api/google_tiles/session`:
    - Calls Google `createSession` with server-side `GOOGLE_MAPS_API_KEY`.
    - Caches the session (Redis, Rails cache, or DB) with TTL < 2 weeks.
    - Returns `{ session, expiresAt }` to the client.
@@ -135,7 +135,7 @@ Google Map Tiles API has **strict policies** ([policies doc](https://developers.
 | `VITE_MAPTILER_TILE_TEMPLATE` | Yes (for low zoom) | MapTiler XYZ URL, e.g. `https://api.maptiler.com/maps/satellite/{z}/{x}/{y}.jpg?key=KEY`. |
 | `VITE_MAPTILER_ATTRIBUTION` | Yes | Attribution string for MapTiler (e.g. `© MapTiler © OpenStreetMap contributors`). |
 | `VITE_TILE_HANDOFF_ZOOM` | No (default 16) | Zoom level at which Google tiles replace MapTiler. |
-| `VITE_GOOGLE_TILES_SESSION_URL` | Yes (for high zoom) | Backend endpoint returning Google session, e.g. `/api/google-tiles/session`. |
+| `VITE_GOOGLE_TILES_SESSION_URL` | Yes (for high zoom) | Backend endpoint returning Google session, e.g. `/api/google_tiles/session`. |
 | `VITE_GOOGLE_TILES_KEY` | Conditional | Public (referrer-restricted) Google API key if not proxying tiles. |
 | `GOOGLE_MAPS_API_KEY` | Backend only | Server-side key for `createSession` calls; **never** expose to client. |
 
